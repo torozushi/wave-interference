@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>波の干渉くん</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#20242a;color:#eef1f5;font-family:system-ui,"Meiryo",sans-serif}main{max-width:1240px;margin:auto}h1{margin:0 0 5px;font-size:1.6rem}.lead,.hint{color:#bac3ce}.lead{margin:0 0 15px}canvas{display:block;width:100%;height:36vh;min-height:250px;max-height:390px;background:#000;border:1px solid #59616c;touch-action:none;cursor:crosshair}.panel{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}fieldset{border:1px solid #56616e;border-radius:9px;padding:9px;min-width:0}legend{color:#f4d35e;padding:0 6px;font-weight:700}.buttons{display:flex;flex-wrap:wrap;gap:5px}button{border:1px solid #687687;border-radius:7px;padding:6px 9px;background:#343d48;color:#fff;cursor:pointer;font-size:.86rem}button:hover{background:#465363}button.active{background:#176b55;border-color:#43bd94}label{display:block;margin:7px 0 3px;color:#d8dee6;font-size:.86rem}input[type=range]{width:100%;accent-color:#f4d35e}.value{color:#f4d35e;font-variant-numeric:tabular-nums}.hint{font-size:.77rem;line-height:1.4;margin:7px 2px 0}.speed{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}.speed label{white-space:nowrap}.sub{margin-top:7px}.red{color:#ff9a9a}.green{color:#8be0a7}@media(min-width:700px) and (orientation:landscape){
+  body{padding:10px}
+  h1{font-size:1.35rem}
+  .lead{margin-bottom:8px;font-size:.9rem}
+  canvas{height:42vh;min-height:250px;max-height:360px}
+  .panel{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:7px}
+  fieldset{padding:7px}
+  legend{font-size:.88rem}
+  button{padding:5px 7px;font-size:.78rem}
+  .hint{font-size:.7rem;line-height:1.3;margin-top:5px}
+  label{font-size:.8rem;margin-top:5px}
+  .speed{gap:5px}
+}
+@media(max-width:699px){
+  body{padding:9px}
+  .panel{grid-template-columns:1fr}
+  h1{font-size:1.3rem}
+  canvas{height:34vh;min-height:210px}
+  .speed{grid-template-columns:1fr;gap:2px}
+}
+</style></head>
+<body><main>
+<h1>波の干渉くん</h1><p class="lead">左右から進む２つの波と、その合成波を観察しよう。画面をドラッグして波を描くこともできます。</p>
+<canvas id="cv" width="1200" height="600" aria-label="波の干渉シミュレーション"></canvas>
+<div class="panel">
+<fieldset><legend>再生・速度</legend><div class="buttons"><button id="play" class="active">▶ 再生</button><button id="pause">Ⅱ 一時停止</button><button id="restart">↺ 最初から</button></div><div class="speed sub"><label for="speed">速度</label><input id="speed" type="range" min="10" max="100" step="5" value="20"><span id="speedVal" class="value">20 px/s</span></div><div class="buttons sub"><button id="stepBack">◀ 少し戻る</button><button id="stepForward">少し進む ▶</button></div></fieldset>
+<fieldset><legend>表示する波</legend><div class="buttons"><button id="graphs" class="active">赤・緑の波形</button><button id="sum" class="active">合成波</button><button id="real">ウェーブマシン</button><button id="game">ゲーム風に※</button></div><p class="hint">※「ゲーム風に」は緑の波を地面に見立て、赤い波の形に合わせて生えたピ●ミンが、右へ移動します。実際の波は媒質（ピ●ミン）が移動するわけではないので注意。</p></fieldset>
+<fieldset><legend class="red">波１（左から・赤）</legend><div class="buttons shape" data-n="1"><button data-s="sine">正弦波</button><button data-s="square">矩形波</button><button data-s="triangle">三角波</button></div><div class="buttons sub length" data-n="1"><button data-l="reset">リセット</button><button data-l="half">半波長</button><button data-l="full">1波長</button></div><label>振幅：<span id="amp1v" class="value">70 px</span></label><input id="amp1" type="range" min="10" max="150" step="5" value="70"><label>波長：<span id="len1v" class="value">6</span></label><input id="len1" type="range" min="3" max="25" value="6"><p class="hint">初期位置は画面左半分の中央（x=300px）。右向きに進みます。</p></fieldset>
+<fieldset><legend class="green">波２（右から・緑）</legend><div class="buttons shape" data-n="2"><button data-s="sine">正弦波</button><button data-s="square">矩形波</button><button data-s="triangle">三角波</button></div><div class="buttons sub length" data-n="2"><button data-l="reset">リセット</button><button data-l="half">半波長</button><button data-l="full">1波長</button></div><label>振幅：<span id="amp2v" class="value">35 px</span></label><input id="amp2" type="range" min="10" max="150" step="5" value="35"><label>波長：<span id="len2v" class="value">24</span></label><input id="len2" type="range" min="3" max="25" value="24"><p class="hint">初期位置は画面右半分の中央（x=900px）。左向きに進みます。</p></fieldset>
+</div><p class="hint">波形ボタンを押すと波形が切り替わり、押すたびに上下（正負）が反転します。キャンバスの左半分を描くと波１、右半分を描くと波２を編集できます。</p>
+</main>
+<script>
+"use strict";
+const canvas=document.getElementById("cv"),ctx=canvas.getContext("2d");
+const W=canvas.width,H=canvas.height,CY=350,DX=2,N=W/DX+1;
+const state={time:0,speed:20,playing:false,graphs:true,sum:true,real:false,game:false};
+const waves={
+  1:{center:300,amp:70,len:6,shape:"sine",sign:1,data:new Float32Array(N)},
+  2:{center:900,amp:35,len:24,shape:"square",sign:1,data:new Float32Array(N)}
+};
+let drawing=false,lastFrame=0;
+function shapeValue(shape,p){
+  const t=((p%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  if(shape==="square")return t<Math.PI?1:-1;
+  // ゼロから始まり、山→ゼロ→谷→ゼロと続く三角波
+  if(shape==="triangle")return (2/Math.PI)*Math.asin(Math.sin(t));
+  return Math.sin(t);
+}
+function sample(a,x){let p=Math.max(0,Math.min(N-1,x/DX)),i=Math.floor(p),j=Math.min(N-1,i+1),f=p-i;return a[i]*(1-f)+a[j]*f}
+function preset(w,kind){
+  w.data.fill(0);if(kind==="reset")return;
+  const lam=w.len*10,width=kind==="half"?lam/2:lam,left=w.center-width/2;
+  const a=Math.max(0,Math.floor(left/DX)),b=Math.min(N-1,Math.ceil((left+width)/DX));
+  for(let i=a;i<=b;i++){const u=(i*DX-left)/width;let v;
+    if(w.shape==="sine")v=kind==="half"?Math.sin(Math.PI*u):Math.sin(2*Math.PI*u);
+    else if(w.shape==="square")v=kind==="half"?1:(u<.5?1:-1);
+    else v=kind==="half"?1-Math.abs(2*u-1):shapeValue("triangle",2*Math.PI*u);
+    w.data[i]=w.sign*w.amp*v;
+  }
+}
+function views(){
+  const r=new Float32Array(W+1),g=new Float32Array(W+1),s=new Float32Array(W+1),shift=state.time*state.speed;
+  for(let x=0;x<=W;x++){r[x]=sample(waves[1].data,x-shift);g[x]=sample(waves[2].data,x+shift);s[x]=r[x]+g[x]}
+  return {r,g,s};
+}
+function line(c,width,x1,y1,x2,y2){ctx.strokeStyle=c;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function drawGame(g){
+  // 緑の波を「地面」として描く
+  ctx.beginPath();
+  ctx.moveTo(0,H);
+  ctx.lineTo(0,CY-g[0]);
+  for(let x=1;x<=W;x++)ctx.lineTo(x,CY-g[x]);
+  ctx.lineTo(W,H);
+  ctx.closePath();
+  ctx.fillStyle="#16834b";
+  ctx.fill();
+
+  ctx.strokeStyle="#55d889";
+  ctx.lineWidth=3;
+  ctx.beginPath();
+  ctx.moveTo(0,CY-g[0]);
+  for(let x=1;x<=W;x++)ctx.lineTo(x,CY-g[x]);
+  ctx.stroke();
+
+  // 作図用のイメージ：ピクミンの身長は最初に生えた時点で固定し、
+  // 媒質の変位とは別に、全員を同じ速さで右へ平行移動させる。
+  const shift=state.time*state.speed;
+  const originalRed=waves[1].data;
+  for(let sourceX=0;sourceX<=W;sourceX+=10){
+    const h=sample(originalRed,sourceX);
+    if(Math.abs(h)<10)continue;
+
+    const x=sourceX+shift;
+    if(x < -10 || x > W+10)continue;
+
+    const px=Math.max(0,Math.min(W,Math.round(x)));
+    const groundY=CY-g[px];
+    const direction=Math.sign(h);
+    const radius=3.5;
+    const headY=groundY-h-direction*radius;
+
+    line("#e52b32",3,x,groundY-direction*2,x,headY+direction*radius);
+    ctx.fillStyle="#f04444";
+    ctx.beginPath();
+    ctx.arc(x,headY,radius,0,2*Math.PI);
+    ctx.fill();
+
+    const armY=groundY-h*.55;
+    line("#f04444",2,x-3,armY,x+3,armY);
+    line("#f04444",2,x,groundY-direction*2,x-2,groundY+1);
+    line("#f04444",2,x,groundY-direction*2,x+2,groundY+1);
+
+    ctx.strokeStyle="#78d66b";
+    ctx.lineWidth=1.5;
+    ctx.beginPath();
+    ctx.moveTo(x,headY-direction*(radius-1));
+    ctx.quadraticCurveTo(x+2,headY-direction*(radius+6),x+5,headY-direction*(radius+4));
+    ctx.stroke();
+  }
+}
+function draw(){
+  ctx.fillStyle="#000";ctx.fillRect(0,0,W,H);ctx.strokeStyle="#333";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(0,CY);ctx.lineTo(W,CY);ctx.moveTo(W/2,0);ctx.lineTo(W/2,H);ctx.stroke();
+  const {r,g,s}=views();if(state.game)drawGame(g);
+  if(state.graphs)for(let x=0;x<W;x++){line("#8bd7a0",2,x,CY-g[x],x+1,CY-g[x+1]);line("#f4a6a6",2,x,CY-r[x],x+1,CY-r[x+1])}
+  if(state.sum){ctx.strokeStyle="#ffe600";ctx.lineWidth=4;ctx.lineJoin="round";ctx.beginPath();for(let x=0;x<=W;x++){const y=CY-s[x];if(!x)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke()}
+  if(state.real){
+    const rect=canvas.getBoundingClientRect();
+    const rx=4*W/rect.width, ry=4*H/rect.height;
+    for(let x=10;x<W;x+=10){
+      line("#777",5,x,CY,x,CY-s[x]);
+      ctx.fillStyle="#00ffff";
+      ctx.beginPath();
+      ctx.ellipse(x,CY-s[x],rx,ry,0,0,2*Math.PI);
+      ctx.fill();
+    }
+  }
+}
+function ui(){
+  document.getElementById("play").classList.toggle("active",state.playing);
+  for(const k of ["graphs","sum","real","game"])document.getElementById(k).classList.toggle("active",state[k]);
+  document.getElementById("speedVal").textContent=state.speed+" px/s";
+  for(let n=1;n<=2;n++){const w=waves[n];document.getElementById("amp"+n+"v").textContent=w.amp+" px";document.getElementById("len"+n+"v").textContent=w.len;
+    document.querySelectorAll('.shape[data-n="'+n+'"] button').forEach(b=>b.classList.toggle("active",b.dataset.s===w.shape))}
+}
+document.getElementById("play").onclick=()=>{state.playing=true;ui()};
+document.getElementById("pause").onclick=()=>{state.playing=false;ui()};
+// 最初から：一時停止中なら停止のまま、再生中なら再生状態を保って先頭へ戻る
+document.getElementById("restart").onclick=()=>{state.time=0;ui();draw()};
+document.getElementById("speed").oninput=e=>{state.speed=+e.target.value;ui()};
+// 手動コマ送りは0.1秒ずつ。再生状態は変更しない。
+const stepSeconds=0.1;
+document.getElementById("stepBack").onclick=()=>{state.time=Math.max(0,state.time-stepSeconds);draw()};
+document.getElementById("stepForward").onclick=()=>{state.time+=stepSeconds;draw()};
+for(const k of ["graphs","sum","real","game"])document.getElementById(k).onclick=()=>{
+  state[k]=!state[k];if(state[k]&&k==="real")state.game=false;if(state[k]&&k==="game")state.real=false;ui();draw()
+};
+document.querySelectorAll(".shape").forEach(group=>group.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  const w=waves[+group.dataset.n];w.shape=b.dataset.s;w.sign*=-1;preset(w,"full");ui();draw()
+}));
+document.querySelectorAll(".length").forEach(group=>group.querySelectorAll("button").forEach(b=>b.onclick=()=>{
+  preset(waves[+group.dataset.n],b.dataset.l);draw()
+}));
+for(let n=1;n<=2;n++){
+  document.getElementById("amp"+n).oninput=e=>{
+    waves[n].amp=+e.target.value;
+    preset(waves[n],"full");
+    ui();draw();
+  };
+  document.getElementById("len"+n).oninput=e=>{
+    waves[n].len=+e.target.value;
+    preset(waves[n],"full");
+    ui();draw();
+  };
+}
+let activeWave=0;
+function paint(e){
+  if(!activeWave)return;
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*W/rect.width;
+  const y=(e.clientY-rect.top)*H/rect.height;
+  const n=activeWave,w=waves[n];
+  // 描き始めた波に固定。再生中も、その波の元の座標へ描き込む。
+  const sourceX=n===1?x-state.time*state.speed:x+state.time*state.speed;
+  const index=Math.round(sourceX/DX);
+  if(index<0||index>=N){w.last=undefined;return;}
+  const value=Math.max(-150,Math.min(150,CY-y));
+  const prev=w.last;
+  if(prev!==undefined && Math.abs(index-prev)>1){
+    const from=w.data[prev];
+    const lo=Math.min(index,prev),hi=Math.max(index,prev);
+    for(let i=lo+1;i<hi;i++){
+      const t=(i-prev)/(index-prev);
+      w.data[i]=from+(value-from)*t;
+    }
+  }
+  w.data[index]=value;
+  w.last=index;
+  draw();
+}
+canvas.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  const rect=canvas.getBoundingClientRect();
+  const x=(e.clientX-rect.left)*W/rect.width;
+  activeWave=x<W/2?1:2;
+  drawing=true;
+  waves[activeWave].last=undefined;
+  canvas.setPointerCapture(e.pointerId);
+  paint(e);
+});
+canvas.addEventListener("pointermove",e=>{
+  if(drawing)paint(e);
+});
+function stopDraw(){
+  drawing=false;
+  if(activeWave)waves[activeWave].last=undefined;
+  activeWave=0;
+}
+canvas.addEventListener("pointerup",stopDraw);
+canvas.addEventListener("pointercancel",stopDraw);
+canvas.addEventListener("lostpointercapture",stopDraw);
+function animate(t){if(!lastFrame)lastFrame=t;const dt=Math.min((t-lastFrame)/1000,.05);lastFrame=t;if(state.playing){state.time+=dt;if(state.time*state.speed>W+300){state.playing=false;ui()}draw()}requestAnimationFrame(animate)}
+preset(waves[1],"full");preset(waves[2],"full");ui();draw();requestAnimationFrame(animate);
+</script></body></html>
